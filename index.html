@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Book Store System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Online Book Store System</p>
+      <h1>BookHub</h1>
+    </div>
+    <nav class="nav-actions" aria-label="Main navigation">
+      <button class="icon-btn active" data-view="catalog" title="Catalog" aria-label="Catalog">Catalog</button>
+      <button class="icon-btn" data-view="orders" title="Orders" aria-label="Orders">Orders</button>
+      <button class="icon-btn admin-only hidden" data-view="admin" title="Admin" aria-label="Admin">Admin</button>
+      <button class="cart-btn" data-view="cart" aria-label="Open cart">
+        Cart <span id="cartCount">0</span>
+      </button>
+      <button id="logoutBtn" class="ghost-btn hidden">Logout</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="authView" class="auth-layout">
+      <div class="auth-copy">
+        <p class="eyebrow">Student project prototype</p>
+        <h2>Search books, manage cart, and place orders.</h2>
+        <p>
+          This demo includes login, book search, cart checkout, order storage,
+          stock updates, and a small admin catalog tool.
+        </p>
+        <div class="demo-users">
+          <strong>Demo accounts</strong>
+          <span>Customer: customer@example.com / Password123</span>
+          <span>Admin: admin@bookstore.com / Admin123</span>
+        </div>
+      </div>
+
+      <form id="loginForm" class="panel auth-panel">
+        <h2>Login</h2>
+        <label>
+          Email
+          <input id="email" type="email" value="customer@example.com" required />
+        </label>
+        <label>
+          Password
+          <input id="password" type="password" value="Password123" required />
+        </label>
+        <button class="primary-btn" type="submit">Login</button>
+        <p id="loginMessage" class="message" role="status"></p>
+      </form>
+    </section>
+
+    <section id="appView" class="hidden">
+      <section id="catalogView" class="view">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Catalog</p>
+            <h2>Find your next book</h2>
+          </div>
+          <div class="search-tools">
+            <input id="searchInput" type="search" placeholder="Search title, author, category, ISBN" />
+            <select id="categoryFilter" aria-label="Filter by category">
+              <option value="all">All categories</option>
+            </select>
+          </div>
+        </div>
+        <div id="booksGrid" class="books-grid" aria-live="polite"></div>
+      </section>
+
+      <section id="cartView" class="view hidden">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Checkout</p>
+            <h2>Your cart</h2>
+          </div>
+          <button id="clearCartBtn" class="ghost-btn">Clear cart</button>
+        </div>
+        <div class="panel">
+          <div id="cartItems" class="cart-list"></div>
+          <div class="cart-summary">
+            <span>Total</span>
+            <strong id="cartTotal">$0.00</strong>
+          </div>
+          <button id="placeOrderBtn" class="primary-btn">Place order</button>
+          <p id="orderMessage" class="message" role="status"></p>
+        </div>
+      </section>
+
+      <section id="ordersView" class="view hidden">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Orders</p>
+            <h2>Order history</h2>
+          </div>
+        </div>
+        <div id="ordersList" class="orders-list"></div>
+      </section>
+
+      <section id="adminView" class="view hidden">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Admin</p>
+            <h2>Catalog management</h2>
+          </div>
+        </div>
+        <div class="admin-layout">
+          <form id="bookForm" class="panel admin-form">
+            <h3>Add book</h3>
+            <label>Title <input id="bookTitle" required /></label>
+            <label>Author <input id="bookAuthor" required /></label>
+            <label>Category <input id="bookCategory" required /></label>
+            <label>ISBN <input id="bookIsbn" required /></label>
+            <label>Price <input id="bookPrice" type="number" min="1" step="0.01" required /></label>
+            <label>Stock <input id="bookStock" type="number" min="0" step="1" required /></label>
+            <button class="primary-btn" type="submit">Add book</button>
+            <p id="adminMessage" class="message" role="status"></p>
+          </form>
+          <div class="panel">
+            <h3>Current books</h3>
+            <div id="adminBooks" class="admin-books"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
