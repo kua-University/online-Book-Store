@@ -1,0 +1,78 @@
+const seedData = {
+  users: [
+    {
+      id: 1,
+      name: "Customer One",
+      email: "customer@example.com",
+      password: "Password123",
+      role: "customer",
+    },
+    {
+      id: 2,
+      name: "Admin User",
+      email: "admin@bookstore.com",
+      password: "Admin123",
+      role: "admin",
+    },
+  ],
+  books: [
+    {
+      id: 101,
+      title: "Fikir Eske Mekabir",
+      author: "Haddis Alemayehu",
+      category: "Ethiopian Literature",
+      isbn: "978-100000001",
+      price: 950,
+      stock: 12,
+    },
+    {
+      id: 102,
+      title: "Oromay",
+      author: "Baalu Girma",
+      category: "Ethiopian Literature",
+      isbn: "978-100000002",
+      price: 780,
+      stock: 6,
+    },
+    {
+      id: 103,
+      title: "Haddis",
+      author: "Baalu Girma",
+      category: "Ethiopian Literature",
+      isbn: "978-100000003",
+      price: 720,
+      stock: 8,
+    },
+    {
+      id: 104,
+      title: "The Shadow King",
+      author: "Maaza Mengiste",
+      category: "Historical Fiction",
+      isbn: "978-100000004",
+      price: 1450,
+      stock: 10,
+    },
+    {
+      id: 105,
+      title: "Beneath the Lion's Gaze",
+      author: "Maaza Mengiste",
+      category: "Historical Fiction",
+      isbn: "978-100000005",
+      price: 1380,
+      stock: 5,
+    },
+    {
+      id: 106,
+      title: "All Our Names",
+      author: "Dinaw Mengestu",
+      category: "Fiction",
+      isbn: "978-100000006",
+      price: 1250,
+      stock: 9,
+    },
+  ],
+  carts: [],
+  orders: [],
+};
+
+module.exports = { seedData };

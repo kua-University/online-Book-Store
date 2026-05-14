@@ -1,0 +1,15 @@
+{
+  "name": "online-book-store-system",
+  "version": "1.0.0",
+  "description": "Full-stack online book store prototype with Node.js API, file-backed database, and static frontend.",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "seed": "node backend/src/database/seed.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

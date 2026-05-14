@@ -1,120 +1,13 @@
-const STORAGE_KEY = "bookhub-state-v2";
+const API_BASE = "/api";
 
-const seedState = {
-  users: [
-    {
-      id: 1,
-      name: "Customer One",
-      email: "customer@example.com",
-      password: "Password123",
-      role: "customer",
-    },
-    {
-      id: 2,
-      name: "Admin User",
-      email: "admin@bookstore.com",
-      password: "Admin123",
-      role: "admin",
-    },
-  ],
-  books: [
-    {
-      id: 101,
-      title: "Fikir Eske Mekabir",
-      author: "Haddis Alemayehu",
-      category: "Ethiopian Literature",
-      isbn: "978-100000001",
-      price: 950,
-      stock: 12,
-    },
-    {
-      id: 102,
-      title: "Oromay",
-      author: "Baalu Girma",
-      category: "Ethiopian Literature",
-      isbn: "978-100000002",
-      price: 780,
-      stock: 6,
-    },
-    {
-      id: 103,
-      title: "Haddis",
-      author: "Baalu Girma",
-      category: "Ethiopian Literature",
-      isbn: "978-100000003",
-      price: 720,
-      stock: 8,
-    },
-    {
-      id: 104,
-      title: "The Shadow King",
-      author: "Maaza Mengiste",
-      category: "Historical Fiction",
-      isbn: "978-100000004",
-      price: 1450,
-      stock: 10,
-    },
-    {
-      id: 105,
-      title: "Beneath the Lion's Gaze",
-      author: "Maaza Mengiste",
-      category: "Historical Fiction",
-      isbn: "978-100000005",
-      price: 1380,
-      stock: 5,
-    },
-    {
-      id: 106,
-      title: "All Our Names",
-      author: "Dinaw Mengestu",
-      category: "Fiction",
-      isbn: "978-100000006",
-      price: 1250,
-      stock: 9,
-    },
-    {
-      id: 107,
-      title: "The Beautiful Things That Heaven Bears",
-      author: "Dinaw Mengestu",
-      category: "Fiction",
-      isbn: "978-100000007",
-      price: 1320,
-      stock: 7,
-    },
-    {
-      id: 108,
-      title: "Tamra Tor",
-      author: "Gebeyehu Ayele",
-      category: "Ethiopian Literature",
-      isbn: "978-100000008",
-      price: 690,
-      stock: 11,
-    },
-    {
-      id: 109,
-      title: "Enba ena Sak",
-      author: "Gebeyehu Ayele",
-      category: "Ethiopian Literature",
-      isbn: "978-100000009",
-      price: 650,
-      stock: 10,
-    },
-    {
-      id: 110,
-      title: "My Life and Ethiopia's Progress",
-      author: "Haile Selassie",
-      category: "Memoir",
-      isbn: "978-100000010",
-      price: 1600,
-      stock: 4,
-    },
-  ],
-  orders: [],
+const state = {
+  user: null,
+  token: null,
+  books: [],
   cart: [],
-  currentUserId: null,
+  orders: [],
+  activeView: "catalog",
 };
-
-let state = loadState();
 
 const els = {
   authView: document.querySelector("#authView"),
@@ -147,47 +40,93 @@ const els = {
   adminMessage: document.querySelector("#adminMessage"),
 };
 
-function loadState() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (!saved) return structuredClone(seedState);
+async function api(path, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
 
-  try {
-    return JSON.parse(saved);
-  } catch {
-    return structuredClone(seedState);
+  if (state.token) {
+    headers.Authorization = `Bearer ${state.token}`;
   }
-}
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || "Request failed");
+  }
+
+  return payload;
 }
 
 function money(value) {
   return `${new Intl.NumberFormat("en-US").format(value)} Birr`;
 }
 
-function currentUser() {
-  return state.users.find((user) => user.id === state.currentUserId) || null;
+function showMessage(element, message, isError = false) {
+  element.textContent = message;
+  element.classList.toggle("error", isError);
 }
 
-function showAppForCurrentUser() {
-  const user = currentUser();
-  const isLoggedIn = Boolean(user);
+function requireAdmin() {
+  return state.user?.role === "admin";
+}
+
+async function bootstrap() {
+  await loadCatalog();
+  renderAuthState();
+}
+
+async function loadCatalog() {
+  const query = els.searchInput.value.trim();
+  const category = els.categoryFilter.value || "all";
+  const params = new URLSearchParams();
+
+  if (query) params.set("q", query);
+  if (category !== "all") params.set("category", category);
+
+  const payload = await api(`/books${params.toString() ? `?${params}` : ""}`);
+  state.books = payload.books;
+  renderCategories(payload.categories);
+  renderBooks();
+}
+
+async function loadCart() {
+  const payload = await api("/cart");
+  state.cart = payload.cart;
+  renderCart();
+}
+
+async function loadOrders() {
+  const payload = await api("/orders");
+  state.orders = payload.orders;
+  renderOrders();
+}
+
+function renderAuthState() {
+  const isLoggedIn = Boolean(state.user);
 
   els.authView.classList.toggle("hidden", isLoggedIn);
   els.appView.classList.toggle("hidden", !isLoggedIn);
   els.logoutBtn.classList.toggle("hidden", !isLoggedIn);
   els.adminOnly.forEach((element) => {
-    element.classList.toggle("hidden", user?.role !== "admin");
+    element.classList.toggle("hidden", !requireAdmin());
   });
 
   if (isLoggedIn) {
     showView("catalog");
-    renderAll();
+    loadCart();
+    loadOrders();
   }
 }
 
 function showView(viewName) {
+  state.activeView = viewName;
+
   Object.entries(els.views).forEach(([name, element]) => {
     element.classList.toggle("hidden", name !== viewName);
   });
@@ -196,21 +135,13 @@ function showView(viewName) {
     button.classList.toggle("active", button.dataset.view === viewName);
   });
 
-  els.orderMessage.textContent = "";
-  renderAll();
+  showMessage(els.orderMessage, "");
+  if (viewName === "orders") loadOrders();
+  if (viewName === "admin") renderAdminBooks();
 }
 
-function renderAll() {
-  renderCategories();
-  renderBooks();
-  renderCart();
-  renderOrders();
-  renderAdminBooks();
-}
-
-function renderCategories() {
+function renderCategories(categories = []) {
   const current = els.categoryFilter.value || "all";
-  const categories = [...new Set(state.books.map((book) => book.category))].sort();
   els.categoryFilter.innerHTML = [
     '<option value="all">All categories</option>',
     ...categories.map((category) => `<option value="${category}">${category}</option>`),
@@ -218,27 +149,14 @@ function renderCategories() {
   els.categoryFilter.value = categories.includes(current) ? current : "all";
 }
 
-function filteredBooks() {
-  const query = els.searchInput.value.trim().toLowerCase();
-  const category = els.categoryFilter.value;
-
-  return state.books.filter((book) => {
-    const text = `${book.title} ${book.author} ${book.category} ${book.isbn}`.toLowerCase();
-    const matchesQuery = !query || text.includes(query);
-    const matchesCategory = category === "all" || book.category === category;
-    return matchesQuery && matchesCategory;
-  });
-}
-
 function renderBooks() {
-  const books = filteredBooks();
-
-  if (!books.length) {
-    els.booksGrid.innerHTML = '<div class="panel auth-panel"><h3>No books found</h3><p class="message">Try another keyword or category.</p></div>';
+  if (!state.books.length) {
+    els.booksGrid.innerHTML =
+      '<div class="panel empty-state"><h3>No books found</h3><p class="message">Try another keyword or category.</p></div>';
     return;
   }
 
-  els.booksGrid.innerHTML = books
+  els.booksGrid.innerHTML = state.books
     .map(
       (book) => `
         <article class="book-card">
@@ -252,7 +170,7 @@ function renderBooks() {
               <div class="price">${money(book.price)}</div>
               <div class="stock">${book.stock} in stock</div>
             </div>
-            <button class="primary-btn" data-add-book="${book.id}" ${book.stock === 0 ? "disabled" : ""}>Add</button>
+            <button class="primary-btn" data-add-book="${book.id}" ${book.stock === 0 || !state.user ? "disabled" : ""}>Add</button>
           </div>
         </article>
       `
@@ -270,26 +188,23 @@ function renderCart() {
     return;
   }
 
-  let total = 0;
+  const total = state.cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   els.cartItems.innerHTML = state.cart
-    .map((item) => {
-      const book = state.books.find((entry) => entry.id === item.bookId);
-      if (!book) return "";
-      total += book.price * item.quantity;
-      return `
+    .map(
+      (item) => `
         <div class="cart-row">
           <div>
-            <strong>${book.title}</strong>
-            <div class="message">${money(book.price)} each - ${book.stock} in stock</div>
+            <strong>${item.title}</strong>
+            <div class="message">${money(item.unitPrice)} each - ${item.stock} in stock</div>
           </div>
           <div class="qty-controls">
-            <button data-change-qty="${book.id}" data-delta="-1" aria-label="Decrease quantity">-</button>
+            <button data-change-qty="${item.bookId}" data-delta="-1" aria-label="Decrease quantity">-</button>
             <strong>${item.quantity}</strong>
-            <button data-change-qty="${book.id}" data-delta="1" aria-label="Increase quantity">+</button>
+            <button data-change-qty="${item.bookId}" data-delta="1" aria-label="Increase quantity">+</button>
           </div>
         </div>
-      `;
-    })
+      `
+    )
     .join("");
 
   els.cartTotal.textContent = money(total);
@@ -297,25 +212,19 @@ function renderCart() {
 }
 
 function renderOrders() {
-  const user = currentUser();
-  if (!user) return;
-
-  const orders = state.orders.filter((order) => order.userId === user.id || user.role === "admin");
-
-  if (!orders.length) {
-    els.ordersList.innerHTML = '<div class="panel auth-panel"><h3>No orders yet</h3><p class="message">Orders appear here after checkout.</p></div>';
+  if (!state.orders.length) {
+    els.ordersList.innerHTML =
+      '<div class="panel empty-state"><h3>No orders yet</h3><p class="message">Orders appear here after checkout.</p></div>';
     return;
   }
 
-  els.ordersList.innerHTML = orders
-    .slice()
-    .reverse()
+  els.ordersList.innerHTML = state.orders
     .map(
       (order) => `
         <article class="panel order-card">
           <div>
             <strong>Order #${order.id}</strong>
-            <p class="message">${order.date} - ${order.status} - ${money(order.total)}</p>
+            <p class="message">${new Date(order.createdAt).toLocaleString()} - ${order.status} - ${money(order.total)}</p>
           </div>
           <ul class="order-items">
             ${order.items.map((item) => `<li>${item.title} x ${item.quantity} at ${money(item.unitPrice)}</li>`).join("")}
@@ -327,8 +236,7 @@ function renderOrders() {
 }
 
 function renderAdminBooks() {
-  const user = currentUser();
-  if (user?.role !== "admin") return;
+  if (!requireAdmin()) return;
 
   els.adminBooks.innerHTML = state.books
     .map(
@@ -345,165 +253,132 @@ function renderAdminBooks() {
     .join("");
 }
 
-function addToCart(bookId) {
-  const book = state.books.find((entry) => entry.id === bookId);
-  if (!book || book.stock === 0) return;
-
-  const existing = state.cart.find((item) => item.bookId === bookId);
-  if (existing) {
-    if (existing.quantity < book.stock) existing.quantity += 1;
-  } else {
-    state.cart.push({ bookId, quantity: 1 });
-  }
-
-  saveState();
-  renderCart();
-}
-
-function changeQuantity(bookId, delta) {
-  const item = state.cart.find((entry) => entry.bookId === bookId);
-  const book = state.books.find((entry) => entry.id === bookId);
-  if (!item || !book) return;
-
-  item.quantity += delta;
-  if (item.quantity <= 0) {
-    state.cart = state.cart.filter((entry) => entry.bookId !== bookId);
-  } else if (item.quantity > book.stock) {
-    item.quantity = book.stock;
-  }
-
-  saveState();
-  renderCart();
-}
-
-function placeOrder() {
-  const user = currentUser();
-  if (!user || !state.cart.length) return;
-
-  for (const item of state.cart) {
-    const book = state.books.find((entry) => entry.id === item.bookId);
-    if (!book || book.stock < item.quantity) {
-      els.orderMessage.textContent = "Order failed because one book is no longer available.";
-      renderAll();
-      return;
-    }
-  }
-
-  const items = state.cart.map((item) => {
-    const book = state.books.find((entry) => entry.id === item.bookId);
-    return {
-      bookId: book.id,
-      title: book.title,
-      quantity: item.quantity,
-      unitPrice: book.price,
-    };
-  });
-
-  items.forEach((item) => {
-    const book = state.books.find((entry) => entry.id === item.bookId);
-    book.stock -= item.quantity;
-  });
-
-  const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const order = {
-    id: Date.now(),
-    userId: user.id,
-    status: "confirmed",
-    total,
-    items,
-    date: new Date().toLocaleString(),
-  };
-
-  state.orders.push(order);
-  state.cart = [];
-  saveState();
-  els.orderMessage.textContent = `Order #${order.id} confirmed.`;
-  renderAll();
-}
-
-els.loginForm.addEventListener("submit", (event) => {
+els.loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const email = els.email.value.trim().toLowerCase();
-  const password = els.password.value;
-  const user = state.users.find((entry) => entry.email === email && entry.password === password);
+  showMessage(els.loginMessage, "Signing in...");
 
-  if (!user) {
-    els.loginMessage.textContent = "Invalid email or password.";
-    return;
+  try {
+    const payload = await api("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: els.email.value.trim().toLowerCase(),
+        password: els.password.value,
+      }),
+    });
+
+    state.user = payload.user;
+    state.token = payload.token;
+    showMessage(els.loginMessage, "");
+    renderAuthState();
+  } catch (error) {
+    showMessage(els.loginMessage, error.message, true);
   }
-
-  state.currentUserId = user.id;
-  saveState();
-  els.loginMessage.textContent = "";
-  showAppForCurrentUser();
 });
 
 els.logoutBtn.addEventListener("click", () => {
-  state.currentUserId = null;
+  state.user = null;
+  state.token = null;
   state.cart = [];
-  saveState();
-  showAppForCurrentUser();
+  state.orders = [];
+  renderAuthState();
 });
 
 els.navButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    const user = currentUser();
-    if (button.dataset.view === "admin" && user?.role !== "admin") return;
+    if (button.dataset.view === "admin" && !requireAdmin()) return;
     showView(button.dataset.view);
   });
 });
 
-els.searchInput.addEventListener("input", renderBooks);
-els.categoryFilter.addEventListener("change", renderBooks);
+els.searchInput.addEventListener("input", loadCatalog);
+els.categoryFilter.addEventListener("change", loadCatalog);
 
-els.booksGrid.addEventListener("click", (event) => {
+els.booksGrid.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-add-book]");
   if (!button) return;
-  addToCart(Number(button.dataset.addBook));
+
+  try {
+    const payload = await api("/cart/items", {
+      method: "POST",
+      body: JSON.stringify({ bookId: Number(button.dataset.addBook), quantity: 1 }),
+    });
+    state.cart = payload.cart;
+    renderCart();
+  } catch (error) {
+    showMessage(els.orderMessage, error.message, true);
+  }
 });
 
-els.cartItems.addEventListener("click", (event) => {
+els.cartItems.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-change-qty]");
   if (!button) return;
-  changeQuantity(Number(button.dataset.changeQty), Number(button.dataset.delta));
-});
 
-els.clearCartBtn.addEventListener("click", () => {
-  state.cart = [];
-  saveState();
+  const existing = state.cart.find((item) => item.bookId === Number(button.dataset.changeQty));
+  if (!existing) return;
+
+  const nextQuantity = existing.quantity + Number(button.dataset.delta);
+  const payload = await api(`/cart/items/${existing.bookId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ quantity: nextQuantity }),
+  });
+  state.cart = payload.cart;
   renderCart();
 });
 
-els.placeOrderBtn.addEventListener("click", placeOrder);
-
-els.bookForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const book = {
-    id: Date.now(),
-    title: document.querySelector("#bookTitle").value.trim(),
-    author: document.querySelector("#bookAuthor").value.trim(),
-    category: document.querySelector("#bookCategory").value.trim(),
-    isbn: document.querySelector("#bookIsbn").value.trim(),
-    price: Number(document.querySelector("#bookPrice").value),
-    stock: Number(document.querySelector("#bookStock").value),
-  };
-
-  state.books.push(book);
-  saveState();
-  form.reset();
-  els.adminMessage.textContent = "Book added to catalog.";
-  renderAll();
+els.clearCartBtn.addEventListener("click", async () => {
+  const payload = await api("/cart", { method: "DELETE" });
+  state.cart = payload.cart;
+  renderCart();
 });
 
-els.adminBooks.addEventListener("click", (event) => {
+els.placeOrderBtn.addEventListener("click", async () => {
+  try {
+    const payload = await api("/orders", { method: "POST" });
+    state.cart = [];
+    state.orders = payload.orders;
+    showMessage(els.orderMessage, `Order #${payload.order.id} confirmed.`);
+    await loadCatalog();
+    renderCart();
+    renderOrders();
+  } catch (error) {
+    showMessage(els.orderMessage, error.message, true);
+  }
+});
+
+els.bookForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  try {
+    await api("/books", {
+      method: "POST",
+      body: JSON.stringify({
+        title: document.querySelector("#bookTitle").value.trim(),
+        author: document.querySelector("#bookAuthor").value.trim(),
+        category: document.querySelector("#bookCategory").value.trim(),
+        isbn: document.querySelector("#bookIsbn").value.trim(),
+        price: Number(document.querySelector("#bookPrice").value),
+        stock: Number(document.querySelector("#bookStock").value),
+      }),
+    });
+    event.currentTarget.reset();
+    showMessage(els.adminMessage, "Book added to catalog.");
+    await loadCatalog();
+    renderAdminBooks();
+  } catch (error) {
+    showMessage(els.adminMessage, error.message, true);
+  }
+});
+
+els.adminBooks.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-delete-book]");
   if (!button) return;
-  const bookId = Number(button.dataset.deleteBook);
-  state.books = state.books.filter((book) => book.id !== bookId);
-  state.cart = state.cart.filter((item) => item.bookId !== bookId);
-  saveState();
-  renderAll();
+
+  await api(`/books/${button.dataset.deleteBook}`, { method: "DELETE" });
+  await loadCatalog();
+  await loadCart();
+  renderAdminBooks();
 });
 
-showAppForCurrentUser();
+bootstrap().catch((error) => {
+  els.booksGrid.innerHTML = `<div class="panel empty-state"><h3>API unavailable</h3><p class="message">${error.message}</p></div>`;
+});
